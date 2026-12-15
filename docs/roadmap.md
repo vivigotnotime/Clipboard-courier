@@ -9,6 +9,9 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [x] Proposal written and approved
 - [x] Feasibility and practicality assessed
 - [x] "Why not LocalSend / KDE Connect" justification drafted
+- [x] Design upgraded with per-transfer forward secrecy (X25519 + HKDF, signed one-time keys)
+- [x] Cryptography-focused proposal (with forward secrecy) approved by the module leader
+- [x] Public project name chosen: **Ephemera** (code keeps the internal name `courier`)
 
 ## Phase 1: Setup and feasibility spikes ✅
 - [x] Git identity, SSH to GitHub, repo cloned
@@ -24,44 +27,49 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 
 ## Phase 2: Design ✅
 - [x] `docs/design-notes.md` written, reviewed, revised and committed
+- [ ] Commit the forward-secrecy revision of `docs/design-notes.md`
 
 ---
 
 ## Phase 3: PKI and key storage (Milestone 1) · about 1.5 weeks
 
-- [x] **Piece 1: Foundations:** identity parsing, key purposes and OIDs, device paths, encrypted keystore (35 tests)
+- [x] **Piece 1: Foundations:** identity parsing, key purposes and OIDs, device paths, encrypted keystore
 - [x] Key-file protection decided: **B**, scrypt + AES-256-GCM key files with bound labels
 - [x] **Piece 2: `ca init` and `ca fingerprint`:** CA key and self-signed certificate (`CA:TRUE, pathlen:0`, keyCertSign + cRLSign), encrypted CA key in `ca-data/`, fingerprint printing (83 tests in total)
 
+- [x] **Piece 3: `courier enroll`:** two key pairs (TLS, signing), two CSRs, one enrollment request file, request code; `ENCRYPTION` purpose removed; request decoding and CA-side checks ready for piece 4 (117 tests in total)
+
 > ### ➡️ YOU ARE HERE
-> - [ ] **Piece 3: `courier enroll`:** three key pairs, three CSRs, one enrollment request file, request code
-- [ ] **Piece 4: `ca sign-request`:** request code confirmation, CSR self-signature checks, matching SANs, distinct RSA-3072 keys, one active cert per device ID and purpose, CA-set extensions, response bundle (certs + `ca.crt` + CRL)
+> - [ ] **Piece 4: `ca sign-request`:** request code confirmation, CSR self-signature checks, matching SANs, distinct RSA-3072 keys, one active cert per device ID and purpose, CA-set extensions, response bundle (certs + `ca.crt` + CRL)
 - [ ] **Piece 5: Device install:** CA fingerprint confirmation, certs match own keys, store certs and initial CRL and its number
-- [ ] **Piece 6: `ca revoke` / `ca publish-crl`:** revoke all three certs of a device, increasing CRL Number, configurable `nextUpdate`
+- [ ] **Piece 6: `ca revoke` / `ca publish-crl`:** revoke both certs of a device, increasing CRL Number, configurable `nextUpdate`
 - [ ] **Piece 7: Validation module:** the certificate check rule (chain, dates, SAN, EKU, revocation) and the CRL acceptance rules (signature, issuer, number rollback, freshness)
 - [ ] Milestone 1 tests pass: expired cert, foreign CA, wrong purpose, SAN mismatch, revoked cert, stale CRL, rolled-back CRL number, duplicate active cert, mismatched CSR set, wrong passphrase, wrong CA fingerprint at install
 
-## Phase 4: Envelope library (Milestone 2) · about 2 weeks · the heart of the project
+## Phase 4: Protocol library (Milestone 2) · about 2.5–3 weeks · the heart of the project
 - [ ] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule)
-- [ ] Record building and RSA-PSS signing with the domain-separation prefix
-- [ ] `seal()`: fresh CEK and nonce, header as AES-GCM AAD, RSA-OAEP key wrap with label
-- [ ] `open()`: the 13 receiver checks, in order
+- [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
+- [ ] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use
+- [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature
+- [ ] **Key derivation:** X25519 shared secret (all-zero result rejected), HKDF-SHA256 with `tid` salt and offer/sender-key binding; one-time private keys deleted after use
+- [ ] `seal()`: record with `offer_hash` and `epk`, RSA-PSS signature, header as AES-GCM AAD, sender's one-time key deleted
+- [ ] `open()`: the 14 receiver checks, in order (offer consumed before decryption, replay ID recorded after authentication)
 - [ ] SQLite replay store: atomic insert, 24 h retention, purge on startup and hourly
-- [ ] Milestone 2 tests pass: flipped ciphertext bit, modified header, swapped signature, wrong recipient, forwarded record (`to_fp`), expired and future-dated records, replay (including after restart), revoked sender, Carol's cert for Bob, truncated or garbage input
+- [ ] Milestone 2 tests pass: flipped ciphertext bit, modified header, swapped signature, wrong recipient, forwarded record (`to_fp`), expired and future-dated records, replay (including after restart), revoked sender, Carol's cert for Bob, truncated or garbage input, **plus**: forward-secrecy test (recorded envelope undecryptable with both devices' long-term keys), swapped recipient or sender one-time key, reused / expired / misaddressed offer, offer signature presented as a record signature, low-order X25519 key, offer-flood limits
 
 ## Phase 5: Relay and CLI client (Milestone 3) · about 2 weeks
-- [ ] Frame codec: 4-byte length prefix, 10 MiB limit, strict decoding, message types
+- [ ] Frame codec: 4-byte length prefix, 10 MiB limit, strict decoding, message types (incl. `KEYREQ`, `KEYOFFER`)
 - [ ] Relay: asyncio TLS 1.3 server, `CERT_REQUIRED`, identity from peer cert only, `VERIFY_CRL_CHECK_LEAF`
-- [ ] Relay: directory, presence, `SEND` → `DELIVER` routing, `ERR offline`, `from` check, no-content logging
+- [ ] Relay: directory (signing certs), presence, `KEYREQ` / `KEYOFFER` / `SEND` → `DELIVER` routing, sender-ID checks, `KEYREQ` rate limit, `ERR offline` / `busy`, no-content logging
 - [ ] Relay: CRL reload on file change, fresh `SSLContext`, drop live sessions of revoked devices, warning before CRL expiry
 - [ ] Relay enrollment with the `--relay` profile
-- [ ] CLI client: `courier send --to … --text …`, `courier listen`, `courier import-crl`
+- [ ] CLI client: `courier send --to … --text …` (runs the key exchange), `courier listen`, `courier import-crl`
 - [ ] Client: relay cert and SAN check, directory cert validation, CRL handling that blocks transfers but not CRL fetching
-- [ ] Milestone 3 tests pass: untrusted client, untrusted relay, copied cert without key, revoked client disconnected, relay sees no plaintext, malicious relay tampering detected, CRL rollback rejected, `ACK` shown as "Sent to relay"
+- [ ] Milestone 3 tests pass: untrusted client, untrusted relay, copied cert without key, revoked client disconnected, relay sees no plaintext, malicious relay tampering and key swapping detected, CRL rollback rejected, `ACK` shown as "Sent to relay"
 
 ## Phase 6: Desktop client (Milestone 4) · about 2 weeks
 - [ ] App structure: tray in a proper class (avoids the exit segfault), `qasync` event loop
-- [ ] Unlock dialog, Lock and Quit; locked state disables send and receive
+- [ ] Unlock dialog, Lock and Quit; locked state disables send and receive and discards pending one-time keys
 - [ ] Recipient list with online status
 - [ ] Send text: preview, confirm, send
 - [ ] Capture screenshot: `slurp` + `grim`, preview, send
@@ -76,12 +84,12 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [ ] Robustness: oversized, malformed and disconnect cases; optional `hypothesis` fuzzing of the decoders
 - [ ] GitHub Actions running `pytest` on every push
 - [ ] Code cleanup: consistent errors, docstrings, no dead code
-- [ ] Optional, only if time allows: redaction, signed receipts
+- [ ] Optional, only if time allows: signed delivery receipts (`courier-receipt-v1`), redaction
 
 ## Phase 8: Packaging · about 1 week
 - [ ] Setup script (venv, dependencies, data directories)
 - [ ] README: what it is, install, CA setup, enrollment, running the relay and client, running tests
-- [ ] Demo script: one valid transfer, then each attack being rejected
+- [ ] Demo script: one valid transfer, then each attack being rejected, including the forward-secrecy demonstration
 - [ ] Fresh-machine test: clone, follow the README exactly, fix whatever breaks
 
 ## Phase 9: Video, report and submission · about 1–2 weeks

@@ -13,7 +13,7 @@ The binary header has a fixed layout, so it can be parsed strictly:
     magic     5 bytes   b"CCKEY"
     version   1 byte    1
     label_len 1 byte    length of label (1..32)
-    label     n bytes   ASCII, what the key is for: "tls", "sign", "enc", "relay-tls", "ca"
+    label     n bytes   ASCII, what the key is for: "tls", "sign", "relay-tls", "ca"
     log2_n    1 byte    scrypt cost parameter N = 2**log2_n
     r         1 byte    scrypt block size (must be 8)
     p         1 byte    scrypt parallelism (must be 1)
@@ -32,7 +32,7 @@ Why this design:
 - The whole header is the GCM associated data, so the label, the scrypt
   parameters, the salt and the nonce cannot be changed without detection.
   Binding the label stops a file being swapped for another key's file, such as
-  enc.key copied over sign.key.
+  tls.key copied over sign.key.
 
 File handling: the file is mode 0600 inside a 0700 directory, written atomically.
 Loading refuses symlinks, files or directories other users can access, files

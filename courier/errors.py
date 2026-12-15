@@ -36,3 +36,7 @@ class CertificateError(CourierError):
 
 class CAError(CourierError):
     """A certificate-authority operation cannot be carried out."""
+
+
+class EnrollmentError(CourierError):
+    """An enrollment request cannot be created, or fails a check."""

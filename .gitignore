@@ -33,3 +33,5 @@ received/
 .vscode/
 .idea/
 .DS_Store
+test-device/
+*.request

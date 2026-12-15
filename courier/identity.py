@@ -62,8 +62,8 @@ class DeviceId:
         return x509.SubjectAlternativeName([x509.UniformResourceIdentifier(self.uri)])
 
 
-def device_id_from_certificate(cert: x509.Certificate) -> DeviceId:
-    """Extract the device ID from a certificate's SAN.
+def device_id_from_certificate(cert: x509.Certificate | x509.CertificateSigningRequest) -> DeviceId:
+    """Extract the device ID from a certificate's (or CSR's) SAN.
 
     The certificate must contain exactly one URI SAN and it must be a valid
     Courier device ID. Anything else is rejected rather than guessed at.

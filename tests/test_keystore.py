@@ -119,10 +119,10 @@ def test_relabelled_file_rejected(tmp_path, rsa_key, passphrase):
 
 
 def test_swapped_key_file_rejected(tmp_path, rsa_key, passphrase):
-    """enc.key copied over sign.key is refused even with the right passphrase."""
-    enc = _save(tmp_path, rsa_key, passphrase, name="enc.key", label="enc")
+    """tls.key copied over sign.key is refused even with the right passphrase."""
+    tls = _save(tmp_path, rsa_key, passphrase, name="tls.key", label="tls")
     with pytest.raises(KeyLoadError, match="expected 'sign'"):
-        load_private_key(enc, passphrase, label="sign")
+        load_private_key(tls, passphrase, label="sign")
 
 
 def test_weakened_scrypt_cost_rejected(tmp_path, rsa_key, passphrase):

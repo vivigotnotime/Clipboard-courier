@@ -56,5 +56,10 @@ class DevicePaths:
         return self.state / "crl_number"
 
     @property
+    def pending_request(self) -> Path:
+        """Copy of this device's enrollment request, kept until its certificates are installed."""
+        return self.state / "enrollment.request"
+
+    @property
     def replay_db(self) -> Path:
         return self.state / "replay.sqlite3"

@@ -16,12 +16,17 @@ def test_no_device_key_can_sign_certificates_or_crls():
         assert not ku.key_cert_sign and not ku.crl_sign
 
 
-def test_key_separation():
-    assert PROFILES[KeyPurpose.ENCRYPTION].key_usage.key_encipherment
-    assert not PROFILES[KeyPurpose.ENCRYPTION].key_usage.digital_signature
-    assert not PROFILES[KeyPurpose.SIGNING].key_usage.key_encipherment
-    assert not PROFILES[KeyPurpose.TLS].key_usage.key_encipherment
+def test_no_long_term_key_can_encrypt():
+    """Content keys come from one-time X25519 keys, never from a certified key."""
+    for p in KeyPurpose:
+        ku = PROFILES[p].key_usage
+        assert not ku.key_encipherment and not ku.data_encipherment and not ku.key_agreement
+
+
+def test_every_key_can_only_sign():
+    for p in KeyPurpose:
+        assert PROFILES[p].key_usage.digital_signature
 
 
 def test_device_purposes():
-    assert DEVICE_PURPOSES == (KeyPurpose.TLS, KeyPurpose.SIGNING, KeyPurpose.ENCRYPTION)
+    assert DEVICE_PURPOSES == (KeyPurpose.TLS, KeyPurpose.SIGNING)
