@@ -32,7 +32,7 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 
 ---
 
-## Phase 3: PKI and key storage (Milestone 1) · finish by Dec 22
+## Phase 3: PKI and key storage (Milestone 1) ✅ · finished Dec 19
 
 - [x] **Piece 1: Foundations:** identity parsing, key purposes and OIDs, device paths, encrypted keystore
 - [x] Key-file protection decided: **B**, scrypt + AES-256-GCM key files with bound labels
@@ -43,13 +43,13 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 - [x] **Piece 4: `ca sign-request`:** request code confirmation, CSR checks, one active cert per device ID and purpose, CA-set extensions, response bundle (certs + `ca.crt` + CRL); issued-certificate database; **CRL publishing (`ca publish-crl`) built early** because the response needs a CRL (139 tests in total)
 
 - [x] **Piece 5: Device install:** CA fingerprint confirmation (prompt or `--ca-fingerprint`), certs match own keys, store certs and initial CRL and its number; all or nothing
-> ### ➡️ YOU ARE HERE
-> - [ ] **Piece 6: `ca revoke`:** revoke both certs of a device (by device ID or serial, with a reason), then publish a new CRL (`publish-crl` already done in piece 4)
+- [x] **Piece 6: `ca revoke`:** revoke both certs of a device (by device ID or serial, with a reason) and publish a new CRL straight away
 - [x] **Piece 7: Validation module:** the certificate check rule (chain, dates, SAN, EKU, revocation) and the CRL acceptance rules (signature, issuer, number rollback, freshness); built together with piece 5 (172 tests in total)
-- [ ] Milestone 1 tests pass: expired cert, foreign CA, wrong purpose, SAN mismatch, revoked cert, stale CRL, rolled-back CRL number, duplicate active cert, mismatched CSR set, wrong passphrase, wrong CA fingerprint at install
+- [x] Milestone 1 tests pass: expired cert, foreign CA, wrong purpose, SAN mismatch, revoked cert, stale CRL, rolled-back CRL number, duplicate active cert, mismatched CSR set, wrong passphrase, wrong CA fingerprint at install (188 tests; **Phase 3 complete Dec 19**)
 
 ## Phase 4: Protocol library (Milestone 2) · Dec 23 – Jan 2 · the heart of the project
-- [ ] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule)
+> ### ➡️ YOU ARE HERE
+> - [ ] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule)
 - [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
 - [ ] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use
 - [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature

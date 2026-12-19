@@ -4,6 +4,7 @@
     python -m ca fingerprint [--dir ca-data]
     python -m ca sign-request alice-laptop1.request [--dir ca-data] [--out FILE] [--days 180]
     python -m ca publish-crl [--dir ca-data] [--validity 24h]
+    python -m ca revoke <device-id or serial> --reason keyCompromise [--dir ca-data]
 
 Run this on the admin's machine, never on the relay.
 """
@@ -20,7 +21,9 @@ from cryptography import x509
 
 from ca.authority import CA_VALIDITY_DAYS, init_ca, load_ca, load_ca_certificate
 from ca.crl import DEFAULT_CRL_VALIDITY, current_or_new_crl, publish_crl
+from ca.database import REVOCATION_REASONS
 from ca.issuing import DEVICE_CERT_VALIDITY_DAYS, issue_device_certificates
+from ca.revocation import revoke
 from courier.errors import CourierError
 from courier.pki.certs import fingerprint, format_fingerprint
 from courier.pki.enrollment import (
@@ -120,6 +123,18 @@ def cmd_publish_crl(args: argparse.Namespace) -> None:
     print("Copy crl.pem to the relay before then.")
 
 
+def cmd_revoke(args: argparse.Namespace) -> None:
+    ca = _unlock(args.dir)
+    rows, crl = revoke(ca, args.target, args.reason, crl_validity=args.validity)
+    print(f"Revoked ({args.reason}):")
+    for row in rows:
+        print(f"  {row.purpose:5} serial {row.serial}  {row.device}")
+    number = crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
+    print(f"Published CRL number {number} with {len(crl)} revoked certificate(s); "
+          f"valid until {crl.next_update_utc:%Y-%m-%d %H:%M} UTC")
+    print(f"Copy {args.dir}/crl.pem to the relay now so devices learn about it.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m ca", description="Clipboard Courier CA tool")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -147,6 +162,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_crl.add_argument("--validity", type=_validity, default=DEFAULT_CRL_VALIDITY,
                        help="how long the CRL is valid, e.g. 24h or 60m (default 24h)")
     p_crl.set_defaults(func=cmd_publish_crl)
+
+    p_rev = sub.add_parser("revoke", help="revoke a device's certificates (or one serial) and publish a new CRL")
+    p_rev.add_argument("target", help="a device ID (courier://user/.../device/...) or a certificate serial")
+    p_rev.add_argument("--reason", required=True, choices=REVOCATION_REASONS)
+    p_rev.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="CA directory")
+    p_rev.add_argument("--validity", type=_validity, default=DEFAULT_CRL_VALIDITY,
+                       help="validity of the new CRL, e.g. 24h or 60m (default 24h)")
+    p_rev.set_defaults(func=cmd_revoke)
     return parser
 
 
