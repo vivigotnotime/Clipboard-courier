@@ -1,7 +1,7 @@
 # Clipboard Courier: roadmap
 
 Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as you go.
-Week estimates assume roughly 10–12 working weeks in total; adjust once the deadline is confirmed.
+**Submission deadline: February 26, 2027.** Dates below are the December 19 tight plan: everything finishes **Feb 7**, Feb 8–25 is buffer (exams, lab-assessment prep, fixes). Report drafting runs alongside Phases 6–8 (Jan 13 – Jan 31).
 
 ---
 
@@ -12,6 +12,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [x] Design upgraded with per-transfer forward secrecy (X25519 + HKDF, signed one-time keys)
 - [x] Cryptography-focused proposal (with forward secrecy) approved by the module leader
 - [x] Public project name chosen: **Ephemera** (code keeps the internal name `courier`)
+- [x] Architecture diagram made (Design canvas "Ephemera architecture")
 
 ## Phase 1: Setup and feasibility spikes ✅
 - [x] Git identity, SSH to GitHub, repo cloned
@@ -23,7 +24,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [x] Spike: image clipboard
 - [ ] Loose end: PySide6 slimmed to `PySide6-Essentials`, `requirements.txt` re-frozen
 - [ ] Loose end: `docs/dev-log.md` started
-- [ ] Loose end: submission deadline confirmed with module leader
+- [x] Submission deadline confirmed: **February 26, 2027**
 
 ## Phase 2: Design ✅
 - [x] `docs/design-notes.md` written, reviewed, revised and committed
@@ -31,7 +32,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 
 ---
 
-## Phase 3: PKI and key storage (Milestone 1) · about 1.5 weeks
+## Phase 3: PKI and key storage (Milestone 1) · finish by Dec 22
 
 - [x] **Piece 1: Foundations:** identity parsing, key purposes and OIDs, device paths, encrypted keystore
 - [x] Key-file protection decided: **B**, scrypt + AES-256-GCM key files with bound labels
@@ -39,14 +40,15 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 
 - [x] **Piece 3: `courier enroll`:** two key pairs (TLS, signing), two CSRs, one enrollment request file, request code; `ENCRYPTION` purpose removed; request decoding and CA-side checks ready for piece 4 (117 tests in total)
 
+- [x] **Piece 4: `ca sign-request`:** request code confirmation, CSR checks, one active cert per device ID and purpose, CA-set extensions, response bundle (certs + `ca.crt` + CRL); issued-certificate database; **CRL publishing (`ca publish-crl`) built early** because the response needs a CRL (139 tests in total)
+
+- [x] **Piece 5: Device install:** CA fingerprint confirmation (prompt or `--ca-fingerprint`), certs match own keys, store certs and initial CRL and its number; all or nothing
 > ### ➡️ YOU ARE HERE
-> - [ ] **Piece 4: `ca sign-request`:** request code confirmation, CSR self-signature checks, matching SANs, distinct RSA-3072 keys, one active cert per device ID and purpose, CA-set extensions, response bundle (certs + `ca.crt` + CRL)
-- [ ] **Piece 5: Device install:** CA fingerprint confirmation, certs match own keys, store certs and initial CRL and its number
-- [ ] **Piece 6: `ca revoke` / `ca publish-crl`:** revoke both certs of a device, increasing CRL Number, configurable `nextUpdate`
-- [ ] **Piece 7: Validation module:** the certificate check rule (chain, dates, SAN, EKU, revocation) and the CRL acceptance rules (signature, issuer, number rollback, freshness)
+> - [ ] **Piece 6: `ca revoke`:** revoke both certs of a device (by device ID or serial, with a reason), then publish a new CRL (`publish-crl` already done in piece 4)
+- [x] **Piece 7: Validation module:** the certificate check rule (chain, dates, SAN, EKU, revocation) and the CRL acceptance rules (signature, issuer, number rollback, freshness); built together with piece 5 (172 tests in total)
 - [ ] Milestone 1 tests pass: expired cert, foreign CA, wrong purpose, SAN mismatch, revoked cert, stale CRL, rolled-back CRL number, duplicate active cert, mismatched CSR set, wrong passphrase, wrong CA fingerprint at install
 
-## Phase 4: Protocol library (Milestone 2) · about 2.5–3 weeks · the heart of the project
+## Phase 4: Protocol library (Milestone 2) · Dec 23 – Jan 2 · the heart of the project
 - [ ] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule)
 - [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
 - [ ] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use
@@ -57,7 +59,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [ ] SQLite replay store: atomic insert, 24 h retention, purge on startup and hourly
 - [ ] Milestone 2 tests pass: flipped ciphertext bit, modified header, swapped signature, wrong recipient, forwarded record (`to_fp`), expired and future-dated records, replay (including after restart), revoked sender, Carol's cert for Bob, truncated or garbage input, **plus**: forward-secrecy test (recorded envelope undecryptable with both devices' long-term keys), swapped recipient or sender one-time key, reused / expired / misaddressed offer, offer signature presented as a record signature, low-order X25519 key, offer-flood limits
 
-## Phase 5: Relay and CLI client (Milestone 3) · about 2 weeks
+## Phase 5: Relay and CLI client (Milestone 3) · Jan 3 – Jan 12
 - [ ] Frame codec: 4-byte length prefix, 10 MiB limit, strict decoding, message types (incl. `KEYREQ`, `KEYOFFER`)
 - [ ] Relay: asyncio TLS 1.3 server, `CERT_REQUIRED`, identity from peer cert only, `VERIFY_CRL_CHECK_LEAF`
 - [ ] Relay: directory (signing certs), presence, `KEYREQ` / `KEYOFFER` / `SEND` → `DELIVER` routing, sender-ID checks, `KEYREQ` rate limit, `ERR offline` / `busy`, no-content logging
@@ -67,7 +69,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [ ] Client: relay cert and SAN check, directory cert validation, CRL handling that blocks transfers but not CRL fetching
 - [ ] Milestone 3 tests pass: untrusted client, untrusted relay, copied cert without key, revoked client disconnected, relay sees no plaintext, malicious relay tampering and key swapping detected, CRL rollback rejected, `ACK` shown as "Sent to relay"
 
-## Phase 6: Desktop client (Milestone 4) · about 2 weeks
+## Phase 6: Desktop client (Milestone 4) · Jan 13 – Jan 22
 - [ ] App structure: tray in a proper class (avoids the exit segfault), `qasync` event loop
 - [ ] Unlock dialog, Lock and Quit; locked state disables send and receive and discards pending one-time keys
 - [ ] Recipient list with online status
@@ -78,7 +80,7 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [ ] `accept_from` setting and the security-status display (unlocked, CRL fresh, relay connected)
 - [ ] Manual end-to-end test on two devices (or two user accounts) over the LAN
 
-## Phase 7: Hardening and extras (Milestone 5) · about 1–1.5 weeks
+## Phase 7: Hardening and extras (Milestone 5) · Jan 23 – Jan 27
 - [ ] Saved signed bundles (`.courier`) and `courier verify` with separate signature / trust / sender-asserted-time reporting
 - [ ] Diagnostic log with reason codes, never plaintext
 - [ ] Robustness: oversized, malformed and disconnect cases; optional `hypothesis` fuzzing of the decoders
@@ -86,13 +88,13 @@ Week estimates assume roughly 10–12 working weeks in total; adjust once the de
 - [ ] Code cleanup: consistent errors, docstrings, no dead code
 - [ ] Optional, only if time allows: signed delivery receipts (`courier-receipt-v1`), redaction
 
-## Phase 8: Packaging · about 1 week
+## Phase 8: Packaging · Jan 28 – Jan 31
 - [ ] Setup script (venv, dependencies, data directories)
 - [ ] README: what it is, install, CA setup, enrollment, running the relay and client, running tests
 - [ ] Demo script: one valid transfer, then each attack being rejected, including the forward-secrecy demonstration
 - [ ] Fresh-machine test: clone, follow the README exactly, fix whatever breaks
 
-## Phase 9: Video, report and submission · about 1–2 weeks
+## Phase 9: Video, report and submission · Feb 1 – Feb 7 (buffer Feb 8–25, submit by Feb 26)
 - [ ] Record the demo video
 - [ ] Write the report (about 2,500 words) from the design notes, dev log and test results
 - [ ] Check every brief requirement and marking-scheme criterion against the code, report and video

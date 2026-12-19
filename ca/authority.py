@@ -4,8 +4,9 @@ The CA lives in its own directory (default ./ca-data, git-ignored), mode 0700:
 
     ca-data/ca.key   CA private key, encrypted with the CA passphrase (keystore format)
     ca-data/ca.crt   self-signed CA certificate; this file becomes every device's trust anchor
-
-Later pieces add the issued-certificate index and CRL state to the same directory.
+    ca-data/state.json   issued-certificate index and CRL number counter
+    ca-data/issued/      a copy of every certificate issued, named by serial number
+    ca-data/crl.pem      the latest published CRL
 """
 from __future__ import annotations
 
@@ -47,13 +48,29 @@ class CAPaths:
     def cert(self) -> Path:
         return self.root / "ca.crt"
 
+    @property
+    def database(self) -> Path:
+        """Issued-certificate index and CRL number counter (ca/database.py)."""
+        return self.root / "state.json"
+
+    @property
+    def issued(self) -> Path:
+        """A copy of every certificate issued, named by serial number, for audit."""
+        return self.root / "issued"
+
+    @property
+    def crl(self) -> Path:
+        """The latest published CRL. Copy this file to the relay."""
+        return self.root / "crl.pem"
+
 
 @dataclass(frozen=True)
 class CertificateAuthority:
-    """A loaded, unlocked CA: its private key and certificate."""
+    """A loaded, unlocked CA: its private key, certificate and directory."""
 
     key: rsa.RSAPrivateKey
     cert: x509.Certificate
+    root: Path
 
 
 def init_ca(
@@ -107,7 +124,7 @@ def load_ca(root: Path, passphrase: bytes) -> CertificateAuthority:
     key = load_private_key(paths.key, passphrase, label=CA_KEY_LABEL)
     if key.public_key().public_numbers() != cert.public_key().public_numbers():
         raise CertificateError("ca.key does not match ca.crt")
-    return CertificateAuthority(key=key, cert=cert)
+    return CertificateAuthority(key=key, cert=cert, root=paths.root)
 
 
 def _build_ca_certificate(

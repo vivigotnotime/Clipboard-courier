@@ -12,6 +12,12 @@ and on the CA, and the admin checks they match before signing anything.
 
 The CA (piece 4) calls decode_request() and check_request() from this module,
 so both sides read and check requests with the same code.
+
+The CA answers with ONE response file, which the device installs (piece 5):
+
+    response = { "v": 1, "user": "alice", "device": "laptop1",
+                 "cert_tls": DER, "cert_sign": DER,
+                 "ca": DER of ca.crt, "crl": DER of the current CRL }   # canonical CBOR
 """
 from __future__ import annotations
 
@@ -96,8 +102,8 @@ def request_code(raw: bytes) -> str:
 
 # --- reading and checking (used by the CA) ---------------------------------------
 
-def decode_request(raw: bytes) -> EnrollmentRequest:
-    """Parse request bytes strictly. Raises EnrollmentError on anything unexpected.
+def _strict_cbor_map(raw: bytes, keys: set[str], what: str) -> dict:
+    """Decode a canonical-CBOR map with exactly `keys`, version 1. Raises EnrollmentError.
 
     cbor2 silently ignores trailing bytes and keeps the last value of a duplicated
     key, so the decoded value is re-encoded canonically and must equal the input
@@ -105,26 +111,36 @@ def decode_request(raw: bytes) -> EnrollmentRequest:
     encodings in one check.
     """
     if not isinstance(raw, bytes):
-        raise EnrollmentError("request must be bytes")
+        raise EnrollmentError(f"{what} must be bytes")
     if len(raw) > MAX_REQUEST_SIZE:
-        raise EnrollmentError("request is too large")
+        raise EnrollmentError(f"{what} is too large")
     try:
         body = cbor2.loads(raw)
         canonical = cbor2.dumps(body, canonical=True)
     except Exception:  # cbor2 raises several types for malformed input
-        raise EnrollmentError("request is not valid CBOR") from None
+        raise EnrollmentError(f"{what} is not valid CBOR") from None
     if canonical != raw:
-        raise EnrollmentError("request is not canonically encoded (or has trailing or duplicate data)")
-    if not isinstance(body, dict) or set(body) != _REQUEST_KEYS:
-        raise EnrollmentError("request has missing or unexpected fields")
+        raise EnrollmentError(f"{what} is not canonically encoded (or has trailing or duplicate data)")
+    if not isinstance(body, dict) or set(body) != keys:
+        raise EnrollmentError(f"{what} has missing or unexpected fields")
     if type(body["v"]) is not int or body["v"] != REQUEST_VERSION:
-        raise EnrollmentError("unsupported request version")
+        raise EnrollmentError(f"unsupported {what} version")
+    return body
+
+
+def _device_from(body: dict) -> DeviceId:
     if not isinstance(body["user"], str) or not isinstance(body["device"], str):
         raise EnrollmentError("user and device must be strings")
     try:
-        device = DeviceId.create(body["user"], body["device"])
+        return DeviceId.create(body["user"], body["device"])
     except IdentityError as exc:
         raise EnrollmentError(str(exc)) from None
+
+
+def decode_request(raw: bytes) -> EnrollmentRequest:
+    """Parse request bytes strictly. Raises EnrollmentError on anything unexpected."""
+    body = _strict_cbor_map(raw, _REQUEST_KEYS, "request")
+    device = _device_from(body)
 
     csrs = {}
     for purpose, field in _CSR_FIELD.items():
@@ -212,5 +228,59 @@ def write_request_file(path: Path, request: EnrollmentRequest) -> None:
     """Write the request for the admin (public data, mode 0644). Refuses to overwrite."""
     try:
         atomic_write(Path(path), request.raw, mode=0o644)
+    except FileExistsError as exc:
+        raise CourierError(str(exc)) from None
+
+
+# --- the CA's response ------------------------------------------------------------
+
+_CERT_FIELD = {KeyPurpose.TLS: "cert_tls", KeyPurpose.SIGNING: "cert_sign"}
+_RESPONSE_KEYS = {"v", "user", "device", "ca", "crl", *_CERT_FIELD.values()}
+
+
+@dataclass(frozen=True)
+class EnrollmentResponse:
+    device: DeviceId
+    certs: dict[KeyPurpose, x509.Certificate]
+    ca_cert: x509.Certificate
+    crl: x509.CertificateRevocationList
+    raw: bytes
+
+
+def encode_response(
+    device: DeviceId,
+    certs: dict[KeyPurpose, x509.Certificate],
+    ca_cert: x509.Certificate,
+    crl: x509.CertificateRevocationList,
+) -> EnrollmentResponse:
+    if set(certs) != set(DEVICE_PURPOSES):
+        raise EnrollmentError("a response needs exactly one certificate per device key purpose")
+    der = serialization.Encoding.DER
+    body = {"v": REQUEST_VERSION, "user": device.user, "device": device.device,
+            "ca": ca_cert.public_bytes(der), "crl": crl.public_bytes(der)}
+    for purpose, field in _CERT_FIELD.items():
+        body[field] = certs[purpose].public_bytes(der)
+    return EnrollmentResponse(device, dict(certs), ca_cert, crl, cbor2.dumps(body, canonical=True))
+
+
+def decode_response(raw: bytes) -> EnrollmentResponse:
+    """Parse a CA response strictly. Trust decisions about its contents happen at install (piece 5)."""
+    body = _strict_cbor_map(raw, _RESPONSE_KEYS, "response")
+    device = _device_from(body)
+    for field in ("ca", "crl", *_CERT_FIELD.values()):
+        if not isinstance(body[field], bytes):
+            raise EnrollmentError(f"{field} must be bytes")
+    try:
+        certs = {p: x509.load_der_x509_certificate(body[f]) for p, f in _CERT_FIELD.items()}
+        ca_cert = x509.load_der_x509_certificate(body["ca"])
+        crl = x509.load_der_x509_crl(body["crl"])
+    except ValueError:
+        raise EnrollmentError("response contains an invalid certificate or CRL") from None
+    return EnrollmentResponse(device, certs, ca_cert, crl, raw)
+
+
+def write_response_file(path: Path, response: EnrollmentResponse) -> None:
+    try:
+        atomic_write(Path(path), response.raw, mode=0o644)
     except FileExistsError as exc:
         raise CourierError(str(exc)) from None

@@ -40,3 +40,7 @@ class CAError(CourierError):
 
 class EnrollmentError(CourierError):
     """An enrollment request cannot be created, or fails a check."""
+
+
+class ValidationError(CourierError):
+    """A certificate or CRL fails a trust check (design notes, sections 2 and 5)."""
