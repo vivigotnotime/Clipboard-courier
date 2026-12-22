@@ -142,12 +142,12 @@ Both one-time private keys are **deleted as soon as they are used**. After that,
 
 1. Total input size within the relevant limit (section 7).
 2. Decode, then **re-encode canonically and require the bytes to equal the input exactly**. This rejects non-canonical encodings, **trailing bytes**, and **duplicate map keys** (a decoder that keeps only one value re-encodes to different bytes), whatever the library's own behavior.
-3. **No CBOR tags** (rejected via a tag hook), no floats, maximum nesting depth 4.
+3. **Type walk:** only integers in the 64-bit range, text, bytes, lists and maps with text keys; no tags, floats, booleans, null or simple values; maximum nesting depth 4. A tag hook alone is **not** enough: measured on the installed `cbor2`, tag 1 decodes straight to a `datetime` and tag 2 to a big integer without reaching any hook, and a bignum even re-encodes byte for byte, so the decoded value's types are checked instead.
 4. Schema check: the exact set of expected keys, no extras or missing ones; each value has the expected type.
 5. Exact lengths: `tid` 16 bytes, `nonce` 12, `epk` 32, fingerprints and hashes 32.
 6. Range checks: integers non-negative and within sane bounds; `0 < exp - iat ≤ 300` for records and `0 < exp - iat ≤ 60` for offers; `ctype` one of the allowed values; body within its type's limit; text is valid UTF-8.
 
-Each rule gets its own negative test. Signatures are always verified over the **original bytes received**, never over a re-encoding.
+Each failure raises `DecodeError` with a short code (`too_large`, `not_cbor`, `type`, `depth`, `non_canonical`, `schema`, `length`, `range`, `value`) for the diagnostic log; the message never contains the rejected content. Each rule gets its own negative test (`tests/test_encoding.py`). Implemented in `courier/protocol/encoding.py`; the message schemas are in `courier/protocol/messages.py`, and enrollment requests and responses use the same decoder. Signatures are always verified over the **original bytes received**, never over a re-encoding.
 
 ### 6.2 Domain separation
 

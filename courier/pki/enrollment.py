@@ -36,6 +36,7 @@ from courier.errors import CourierError, EnrollmentError, IdentityError
 from courier.identity import DeviceId, device_id_from_certificate
 from courier.paths import DevicePaths
 from courier.pki.purposes import DEVICE_PURPOSES, KeyPurpose
+from courier.protocol.encoding import DecodeError, Field, Schema, strict_decode
 from courier.storage.files import atomic_write
 from courier.storage.keystore import (
     RSA_KEY_SIZE,
@@ -103,29 +104,18 @@ def request_code(raw: bytes) -> str:
 # --- reading and checking (used by the CA) ---------------------------------------
 
 def _strict_cbor_map(raw: bytes, keys: set[str], what: str) -> dict:
-    """Decode a canonical-CBOR map with exactly `keys`, version 1. Raises EnrollmentError.
+    """Decode a request or response with the protocol's strict decoder. Raises EnrollmentError.
 
-    cbor2 silently ignores trailing bytes and keeps the last value of a duplicated
-    key, so the decoded value is re-encoded canonically and must equal the input
-    byte for byte. That rejects trailing data, duplicate keys and non-canonical
-    encodings in one check.
+    Every field is a byte string except v (version 1) and the user and device
+    names; their exact values are checked by the caller.
     """
-    if not isinstance(raw, bytes):
-        raise EnrollmentError(f"{what} must be bytes")
-    if len(raw) > MAX_REQUEST_SIZE:
-        raise EnrollmentError(f"{what} is too large")
+    fields = {k: Field(bytes, max_size=MAX_REQUEST_SIZE) for k in keys}
+    fields.update(v=Field(int, min=REQUEST_VERSION, max=REQUEST_VERSION),
+                  user=Field(str, max_size=32), device=Field(str, max_size=32))
     try:
-        body = cbor2.loads(raw)
-        canonical = cbor2.dumps(body, canonical=True)
-    except Exception:  # cbor2 raises several types for malformed input
-        raise EnrollmentError(f"{what} is not valid CBOR") from None
-    if canonical != raw:
-        raise EnrollmentError(f"{what} is not canonically encoded (or has trailing or duplicate data)")
-    if not isinstance(body, dict) or set(body) != keys:
-        raise EnrollmentError(f"{what} has missing or unexpected fields")
-    if type(body["v"]) is not int or body["v"] != REQUEST_VERSION:
-        raise EnrollmentError(f"unsupported {what} version")
-    return body
+        return strict_decode(raw, Schema(what, fields), max_size=MAX_REQUEST_SIZE)
+    except DecodeError as exc:
+        raise EnrollmentError(str(exc)) from None
 
 
 def _device_from(body: dict) -> DeviceId:

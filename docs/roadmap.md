@@ -48,9 +48,9 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 - [x] Milestone 1 tests pass: expired cert, foreign CA, wrong purpose, SAN mismatch, revoked cert, stale CRL, rolled-back CRL number, duplicate active cert, mismatched CSR set, wrong passphrase, wrong CA fingerprint at install (188 tests; **Phase 3 complete Dec 19**)
 
 ## Phase 4: Protocol library (Milestone 2) · Dec 23 – Jan 2 · the heart of the project
+- [x] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule) · done Dec 21 with all protocol schemas (232 tests)
 > ### ➡️ YOU ARE HERE
-> - [ ] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule)
-- [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
+> - [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
 - [ ] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use
 - [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature
 - [ ] **Key derivation:** X25519 shared secret (all-zero result rejected), HKDF-SHA256 with `tid` salt and offer/sender-key binding; one-time private keys deleted after use
