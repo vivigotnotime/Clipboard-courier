@@ -35,3 +35,5 @@ received/
 .DS_Store
 test-device/
 *.request
+test-ca/
+*.response
