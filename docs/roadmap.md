@@ -49,10 +49,10 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 
 ## Phase 4: Protocol library (Milestone 2) · Dec 23 – Jan 2 · the heart of the project
 - [x] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule) · done Dec 21 with all protocol schemas (232 tests)
+- [x] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS) · done Dec 25
+- [x] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use · done Dec 25 (265 tests)
 > ### ➡️ YOU ARE HERE
-> - [ ] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS)
-- [ ] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use
-- [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature
+> - [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature
 - [ ] **Key derivation:** X25519 shared secret (all-zero result rejected), HKDF-SHA256 with `tid` salt and offer/sender-key binding; one-time private keys deleted after use
 - [ ] `seal()`: record with `offer_hash` and `epk`, RSA-PSS signature, header as AES-GCM AAD, sender's one-time key deleted
 - [ ] `open()`: the 14 receiver checks, in order (offer consumed before decryption, replay ID recorded after authentication)

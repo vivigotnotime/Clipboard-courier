@@ -44,3 +44,15 @@ class EnrollmentError(CourierError):
 
 class ValidationError(CourierError):
     """A certificate or CRL fails a trust check (design notes, sections 2 and 5)."""
+
+
+class SignatureError(CourierError):
+    """A signature does not verify (wrong key, wrong message type, or altered data)."""
+
+
+class OfferError(CourierError):
+    """A one-time key offer cannot be made, used or accepted. `code` is for the log."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
