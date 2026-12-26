@@ -56,3 +56,7 @@ class OfferError(CourierError):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
+
+
+class KeyAgreementError(CourierError):
+    """The X25519 key agreement or key derivation failed (bad or malicious public key)."""

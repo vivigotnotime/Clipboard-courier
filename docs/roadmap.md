@@ -51,10 +51,10 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 - [x] `strict_decode()`: size limit, canonical round-trip equality, no tags or floats, nesting depth, exact schema, lengths, ranges (+ one negative test per rule) · done Dec 21 with all protocol schemas (232 tests)
 - [x] Signing helpers with domain separation: `courier-keyoffer-v1`, `courier-record-v1` (RSA-PSS) · done Dec 25
 - [x] **Key offers:** one-time X25519 key generation, signed offer, in-memory pending-offer table with 60 s expiry, per-requester and total limits, single use · done Dec 25 (265 tests)
+- [x] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature · done Dec 26
+- [x] **Key derivation:** X25519 shared secret (all-zero result rejected), HKDF-SHA256 with `tid` salt and offer/sender-key binding; one-time private keys deleted after use · done Dec 26 (293 tests)
 > ### ➡️ YOU ARE HERE
-> - [ ] **Offer checking (sender):** tid match, from/to, time window, recipient signing cert check, signature
-- [ ] **Key derivation:** X25519 shared secret (all-zero result rejected), HKDF-SHA256 with `tid` salt and offer/sender-key binding; one-time private keys deleted after use
-- [ ] `seal()`: record with `offer_hash` and `epk`, RSA-PSS signature, header as AES-GCM AAD, sender's one-time key deleted
+> - [ ] `seal()`: record with `offer_hash` and `epk`, RSA-PSS signature, header as AES-GCM AAD, sender's one-time key deleted
 - [ ] `open()`: the 14 receiver checks, in order (offer consumed before decryption, replay ID recorded after authentication)
 - [ ] SQLite replay store: atomic insert, 24 h retention, purge on startup and hourly
 - [ ] Milestone 2 tests pass: flipped ciphertext bit, modified header, swapped signature, wrong recipient, forwarded record (`to_fp`), expired and future-dated records, replay (including after restart), revoked sender, Carol's cert for Bob, truncated or garbage input, **plus**: forward-secrecy test (recorded envelope undecryptable with both devices' long-term keys), swapped recipient or sender one-time key, reused / expired / misaddressed offer, offer signature presented as a record signature, low-order X25519 key, offer-flood limits

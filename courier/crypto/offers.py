@@ -32,11 +32,17 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
+import datetime
+
+from cryptography import x509
+
 from courier.crypto import signing
-from courier.errors import OfferError
+from courier.errors import OfferError, SignatureError, ValidationError
 from courier.identity import DeviceId
+from courier.pki.purposes import KeyPurpose
+from courier.pki.validation import CLOCK_SKEW, check_certificate
 from courier.protocol import messages as m
-from courier.protocol.encoding import canonical_dumps
+from courier.protocol.encoding import DecodeError, canonical_dumps, strict_decode
 
 MAX_PENDING_PER_REQUESTER = 8
 MAX_PENDING_TOTAL = 64
@@ -158,3 +164,73 @@ class PendingOffers:
     def clear(self) -> None:
         """Forget every pending offer (on Lock or Quit)."""
         self._table.clear()
+
+
+# --- the sender's side: checking an offer ---------------------------------------------------
+
+@dataclass(frozen=True)
+class VerifiedOffer:
+    """An offer that passed every check: safe to run key agreement against."""
+
+    offer_bytes: bytes
+    epk: bytes
+    tid: bytes
+    recipient: DeviceId
+    expires: int
+
+
+def check_offer(
+    message: bytes,
+    *,
+    tid: bytes,
+    me: DeviceId,
+    recipient: DeviceId,
+    recipient_cert: x509.Certificate,
+    ca_cert: x509.Certificate,
+    crl: x509.CertificateRevocationList,
+    now: int,
+) -> VerifiedOffer:
+    """The sender's checks on a KEYOFFER (design notes, 6.3), in order. Raises OfferError.
+
+    1. strict decoding of the message and of the offer inside it;
+    2. it answers OUR request: the transfer ID we chose, from the device we asked,
+       addressed to us;
+    3. it is within its time window;
+    4. the recipient's signing certificate passes the certificate check rule
+       (our CA, dates, SAN = recipient, signing purpose, not revoked, fresh CRL);
+    5. its signature verifies as a KEY OFFER signature by that certificate's key.
+
+    The caller must use each transfer ID for one request only, and discard it
+    after this check, so an offer can never be accepted twice.
+    """
+    try:
+        outer = strict_decode(message, m.KEYOFFER, max_size=m.MAX_OFFER + 512)
+        offer = strict_decode(outer["offer"], m.OFFER, max_size=m.MAX_OFFER)
+    except DecodeError as exc:
+        raise OfferError("malformed", f"key offer is malformed ({exc.code})") from None
+
+    if offer["tid"] != tid:
+        raise OfferError("wrong_tid", "key offer is for a different transfer")
+    if offer["from"] != recipient.uri:
+        raise OfferError("wrong_sender", "key offer did not come from the device we asked")
+    if offer["to"] != me.uri:
+        raise OfferError("not_for_me", "key offer is addressed to another device")
+    skew = int(CLOCK_SKEW.total_seconds())
+    if offer["iat"] > now + skew:
+        raise OfferError("future", "key offer claims to be from the future")
+    if now > offer["exp"]:
+        raise OfferError("expired", "key offer has expired")
+
+    when = datetime.datetime.fromtimestamp(now, datetime.timezone.utc)
+    try:
+        check_certificate(recipient_cert, ca_cert=ca_cert, purpose=KeyPurpose.SIGNING,
+                          crl=crl, device=recipient, now=when)
+    except ValidationError as exc:
+        raise OfferError("bad_cert", f"recipient's signing certificate rejected: {exc}") from None
+    try:
+        signing.verify(recipient_cert.public_key(), signing.Domain.KEY_OFFER,
+                       outer["offer"], outer["sig"])
+    except SignatureError:
+        raise OfferError("bad_signature", "key offer signature does not verify") from None
+
+    return VerifiedOffer(outer["offer"], offer["epk"], tid, recipient, offer["exp"])
