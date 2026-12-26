@@ -84,7 +84,7 @@ Tick items off as you finish them (`[x]`). Move the **YOU ARE HERE** marker as y
 - [ ] Saved signed bundles (`.courier`) and `courier verify` with separate signature / trust / sender-asserted-time reporting
 - [ ] Diagnostic log with reason codes, never plaintext
 - [ ] Robustness: oversized, malformed and disconnect cases; optional `hypothesis` fuzzing of the decoders
-- [ ] GitHub Actions running `pytest` on every push
+- [x] GitHub Actions running `pytest` on every push (Python 3.12 and 3.14) · added early, Dec 26, with a README and test badge
 - [ ] Code cleanup: consistent errors, docstrings, no dead code
 - [ ] Optional, only if time allows: signed delivery receipts (`courier-receipt-v1`), redaction
 
